@@ -13,13 +13,13 @@ use bevy::{
 
 pub(super) fn plugin(app: &mut App) {
     embedded_asset!(app, "posterize.wesl");
-    app.add_plugins(FullscreenMaterialPlugin::<Posterize>::default());
+    app.add_plugins(FullscreenMaterialPlugin::<PixelPosterize>::default());
 }
 
 #[derive(Component, Clone, Copy, ExtractComponent, ShaderType)]
 #[extract_app(RenderApp)]
 #[non_exhaustive]
-pub struct Posterize {
+pub struct PixelPosterize {
     pub levels: u32,
     #[cfg(target_arch = "wasm32")]
     _webgl2_padding_0: u32,
@@ -28,7 +28,7 @@ pub struct Posterize {
     #[cfg(target_arch = "wasm32")]
     _webgl2_padding_2: u32,
 }
-impl Posterize {
+impl PixelPosterize {
     pub fn new(levels: u32) -> Self {
         Self {
             levels,
@@ -41,12 +41,12 @@ impl Posterize {
         }
     }
 }
-impl Default for Posterize {
+impl Default for PixelPosterize {
     fn default() -> Self {
         Self::new(4)
     }
 }
-impl FullscreenMaterial for Posterize {
+impl FullscreenMaterial for PixelPosterize {
     fn fragment_shader() -> ShaderRef {
         ShaderRef::Path(
             AssetPath::from_path_buf(embedded_path!("posterize.wesl")).with_source("embedded"),

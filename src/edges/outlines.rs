@@ -9,12 +9,12 @@ use bevy::{
         },
         renderer::RenderDevice,
         uniform::{ComponentUniforms, DynamicUniformIndex, UniformComponentPlugin},
-        Render, RenderApp, RenderStartup,
+        Render, RenderApp,
         RenderSystems::PrepareBindGroups,
     },
 };
 
-use crate::edges::{init_pixel_edges_pipeline, PixelEdgesThreshold};
+use crate::edges::PixelEdgesThreshold;
 
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins((
@@ -23,10 +23,7 @@ pub(super) fn plugin(app: &mut App) {
     ));
 
     if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
-        render_app.add_systems(
-            RenderStartup,
-            init_pixel_outlines_layout.before(init_pixel_edges_pipeline),
-        );
+        render_app.init_resource::<PixelOutlinesBindGroupLayout>();
         render_app.add_systems(
             Render,
             prepare_pixel_outlines_bind_groups.in_set(PrepareBindGroups),
@@ -39,35 +36,33 @@ pub(super) fn plugin(app: &mut App) {
 #[extract_app(RenderApp)]
 #[extract_component_sync_target((Self, PixelOutlinesBindGroup))]
 pub struct PixelOutlines {
-    pub color: Vec4,
+    pub darken: f32,
 }
-
 impl Default for PixelOutlines {
     fn default() -> Self {
-        Self { color: Vec4::W }
+        Self { darken: 0.5 }
     }
 }
 
 #[derive(Resource)]
 pub(super) struct PixelOutlinesBindGroupLayout(pub BindGroupLayoutDescriptor);
-
-fn init_pixel_outlines_layout(mut commands: Commands) {
-    let bind_group_layout = BindGroupLayoutDescriptor::new(
-        "pixel_outlines_layout",
-        &BindGroupLayoutEntries::single(
-            ShaderStages::FRAGMENT,
-            uniform_buffer::<PixelOutlines>(true),
-        ),
-    );
-
-    commands.insert_resource(PixelOutlinesBindGroupLayout(bind_group_layout));
+impl Default for PixelOutlinesBindGroupLayout {
+    fn default() -> Self {
+        Self(BindGroupLayoutDescriptor::new(
+            "pixel_outlines_layout",
+            &BindGroupLayoutEntries::single(
+                ShaderStages::FRAGMENT,
+                uniform_buffer::<PixelOutlines>(true),
+            ),
+        ))
+    }
 }
 
 // Lives on the pixel camera's render-world entity.
 #[derive(Component)]
 pub struct PixelOutlinesBindGroup {
-    pub bind_group: BindGroup,
-    pub uniform_index: u32,
+    pub(super) bind_group: BindGroup,
+    pub(super) uniform_index: u32,
 }
 
 fn prepare_pixel_outlines_bind_groups(

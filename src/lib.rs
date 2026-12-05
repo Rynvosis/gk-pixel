@@ -6,8 +6,8 @@ mod posterize;
 mod upscale;
 
 pub use crate::edges::{PixelCreases, PixelEdgesThreshold, PixelOutlines};
-pub use crate::palette::PaletteSnap;
-pub use crate::posterize::Posterize;
+pub use crate::palette::PixelPaletteSnap;
+pub use crate::posterize::PixelPosterize;
 
 use crate::upscale::{UpscaleSettings, UpscaleSource};
 use bevy::{

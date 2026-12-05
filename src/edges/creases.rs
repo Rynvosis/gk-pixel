@@ -11,12 +11,12 @@ use bevy::{
         },
         renderer::RenderDevice,
         uniform::{ComponentUniforms, DynamicUniformIndex, UniformComponentPlugin},
-        Render, RenderApp, RenderStartup,
+        Render, RenderApp,
         RenderSystems::PrepareBindGroups,
     },
 };
 
-use crate::edges::{init_pixel_edges_pipeline, PixelEdgesThreshold};
+use crate::edges::PixelEdgesThreshold;
 
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins((
@@ -25,10 +25,7 @@ pub(super) fn plugin(app: &mut App) {
     ));
 
     if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
-        render_app.add_systems(
-            RenderStartup,
-            init_pixel_creases_layout.before(init_pixel_edges_pipeline),
-        );
+        render_app.init_resource::<PixelCreasesBindGroupLayout>();
         render_app.add_systems(
             Render,
             prepare_pixel_creases_bind_groups.in_set(PrepareBindGroups),
@@ -56,27 +53,26 @@ impl Default for PixelCreases {
 
 #[derive(Resource)]
 pub(super) struct PixelCreasesBindGroupLayout(pub BindGroupLayoutDescriptor);
-
-fn init_pixel_creases_layout(mut commands: Commands) {
-    let bind_group_layout = BindGroupLayoutDescriptor::new(
-        "pixel_creases_layout",
-        &BindGroupLayoutEntries::sequential(
-            ShaderStages::FRAGMENT,
-            (
-                uniform_buffer::<PixelCreases>(true),
-                texture_2d(TextureSampleType::Float { filterable: false }),
+impl Default for PixelCreasesBindGroupLayout {
+    fn default() -> Self {
+        Self(BindGroupLayoutDescriptor::new(
+            "pixel_creases_layout",
+            &BindGroupLayoutEntries::sequential(
+                ShaderStages::FRAGMENT,
+                (
+                    uniform_buffer::<PixelCreases>(true),
+                    texture_2d(TextureSampleType::Float { filterable: false }),
+                ),
             ),
-        ),
-    );
-
-    commands.insert_resource(PixelCreasesBindGroupLayout(bind_group_layout));
+        ))
+    }
 }
 
 // Lives on the pixel camera's render-world entity.
 #[derive(Component)]
 pub struct PixelCreasesBindGroup {
-    pub bind_group: BindGroup,
-    pub uniform_index: u32,
+    pub(super) bind_group: BindGroup,
+    pub(super) uniform_index: u32,
 }
 
 fn prepare_pixel_creases_bind_groups(

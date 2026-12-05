@@ -1,7 +1,7 @@
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 import bevy_render::color_operations::{linear_rgb_to_srgb, srgb_to_linear_rgb};
 
-struct Posterize {
+struct PixelPosterize {
     levels: u32,
     @if(SIXTEEN_BYTE_ALIGNMENT)
     _wasm_padding_0: u32,
@@ -13,7 +13,7 @@ struct Posterize {
 
 @group(0) @binding(0) var source_texture: texture_2d<f32>;
 @group(0) @binding(1) var source_sampler: sampler;
-@group(0) @binding(2) var<uniform> settings: Posterize;
+@group(0) @binding(2) var<uniform> settings: PixelPosterize;
 
 @fragment
 fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {

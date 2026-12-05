@@ -1,9 +1,6 @@
 use bevy::{
     asset::{embedded_asset, load_embedded_asset},
-    core_pipeline::{
-        fullscreen_material::fullscreen_material_system, tonemapping::tonemapping, Core3d,
-        Core3dSystems, FullscreenShader,
-    },
+    core_pipeline::{tonemapping::tonemapping, Core3d, Core3dSystems, FullscreenShader},
     material::descriptor::{BindGroupLayoutDescriptor, FragmentState, RenderPipelineDescriptor},
     prelude::*,
     render::{
@@ -32,7 +29,8 @@ use crate::{
         creases::{PixelCreasesBindGroup, PixelCreasesBindGroupLayout},
         outlines::{PixelOutlinesBindGroup, PixelOutlinesBindGroupLayout},
     },
-    PaletteSnap, PIXEL_TEXTURE_FORMAT,
+    palette::{pixel_palette_pass, PixelPaletteBindGroup, PixelPaletteBindGroupLayout},
+    PIXEL_TEXTURE_FORMAT,
 };
 
 pub(super) fn plugin(app: &mut App) {
@@ -55,7 +53,7 @@ pub(super) fn plugin(app: &mut App) {
                 pixel_edges_pass
                     .in_set(Core3dSystems::PostProcess)
                     .after(tonemapping)
-                    .after(fullscreen_material_system::<PaletteSnap>),
+                    .after(pixel_palette_pass),
             );
     }
 }
@@ -81,6 +79,7 @@ struct PixelEdgesPipeline {
 struct PixelEdgesPipelineSpecializer {
     pixel_creases_layout: BindGroupLayoutDescriptor,
     pixel_outlines_layout: BindGroupLayoutDescriptor,
+    pixel_palette_layout: BindGroupLayoutDescriptor,
 }
 impl Specializer<RenderPipeline> for PixelEdgesPipelineSpecializer {
     type Key = PixelEdgesPipelineKey;
@@ -104,6 +103,13 @@ impl Specializer<RenderPipeline> for PixelEdgesPipelineSpecializer {
                 .push("OUTLINES".into());
             descriptor.set_layout(2, self.pixel_outlines_layout.clone());
         }
+        if key.has_palette {
+            descriptor
+                .fragment_mut()?
+                .shader_defs
+                .push("PALETTE".into());
+            descriptor.set_layout(3, self.pixel_palette_layout.clone());
+        }
         Ok(key)
     }
 }
@@ -112,6 +118,7 @@ impl Specializer<RenderPipeline> for PixelEdgesPipelineSpecializer {
 struct PixelEdgesPipelineKey {
     has_creases: bool,
     has_outlines: bool,
+    has_palette: bool,
 }
 
 fn init_pixel_edges_pipeline(
@@ -121,6 +128,7 @@ fn init_pixel_edges_pipeline(
     render_device: Res<RenderDevice>,
     pixel_creases_layout: Res<PixelCreasesBindGroupLayout>,
     pixel_outlines_layout: Res<PixelOutlinesBindGroupLayout>,
+    pixel_palette_layout: Res<PixelPaletteBindGroupLayout>,
 ) {
     let bind_group_layout = BindGroupLayoutDescriptor::new(
         "pixel_edges_layout",
@@ -144,6 +152,7 @@ fn init_pixel_edges_pipeline(
         PixelEdgesPipelineSpecializer {
             pixel_creases_layout: pixel_creases_layout.0.clone(),
             pixel_outlines_layout: pixel_outlines_layout.0.clone(),
+            pixel_palette_layout: pixel_palette_layout.0.clone(),
         },
         RenderPipelineDescriptor {
             label: Some("pixel_edges_pipeline".into()),
@@ -170,6 +179,7 @@ fn pixel_edges_pass(
         &ViewTarget,
         &DynamicUniformIndex<PixelEdgesThreshold>,
         AnyOf<(&PixelCreasesBindGroup, &PixelOutlinesBindGroup)>,
+        Option<&PixelPaletteBindGroup>,
         &ViewDepthStencilTexture,
         &ViewUniformOffset,
     )>,
@@ -184,6 +194,7 @@ fn pixel_edges_pass(
         view_target,
         edges_threshold_uniform_index,
         (maybe_pixel_creases_bind_group, maybe_pixel_outlines_bind_group),
+        maybe_pixel_palette_bind_group,
         depth_texture,
         view_uniform_offset,
     ) = view.into_inner();
@@ -200,6 +211,7 @@ fn pixel_edges_pass(
         PixelEdgesPipelineKey {
             has_creases: maybe_pixel_creases_bind_group.is_some(),
             has_outlines: maybe_pixel_outlines_bind_group.is_some(),
+            has_palette: maybe_pixel_palette_bind_group.is_some(),
         },
     )?;
     let Some(pipeline) = pipeline_cache.get_render_pipeline(pipeline_id) else {
@@ -258,6 +270,9 @@ fn pixel_edges_pass(
             &pixel_outlines_bind_group.bind_group,
             &[pixel_outlines_bind_group.uniform_index],
         );
+    }
+    if let Some(pixel_palette_bind_group) = maybe_pixel_palette_bind_group {
+        pass.set_bind_group(3, &pixel_palette_bind_group.bind_group, &[]);
     }
     pass.draw(0..3, 0..1);
     Ok(())
